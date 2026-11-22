@@ -222,7 +222,9 @@ class CF7_To_GHL_Pro_API_Handler {
 
         $location_id = CF7_To_GHL_Settings::get_setting( 'location_id' );
 
-        // Step 1: Create a conversation for this contact.
+        // Step 1: Create a conversation for this contact. HighLevel refuses this for a contact who
+        // already has one (a returning visitor), and step 2 finds the conversation by contactId anyway,
+        // so a failure here is noted in the step 2 log but never stops the message (CR315).
         $conv_response = wp_remote_post(
             'https://services.leadconnectorhq.com/conversations/',
             array(
@@ -239,25 +241,17 @@ class CF7_To_GHL_Pro_API_Handler {
             )
         );
 
+        $conv_note = array();
         if ( is_wp_error( $conv_response ) ) {
-            CF7_To_GHL_Logger::log(
-                'error',
-                'Failed to create conversation: ' . $conv_response->get_error_message(),
-                array( 'form_id' => $form_id, 'contact_id' => $contact_id )
-            );
-            return;
-        }
-
-        $conv_code = wp_remote_retrieve_response_code( $conv_response );
-        $conv_data = json_decode( wp_remote_retrieve_body( $conv_response ), true );
-
-        if ( $conv_code < 200 || $conv_code >= 300 ) {
-            CF7_To_GHL_Logger::log(
-                'error',
-                'Conversation creation failed (HTTP ' . $conv_code . ')',
-                array( 'form_id' => $form_id, 'contact_id' => $contact_id, 'response' => $conv_data )
-            );
-            return;
+            $conv_note = array( 'conversation_create_error' => $conv_response->get_error_message() );
+        } else {
+            $conv_code = wp_remote_retrieve_response_code( $conv_response );
+            if ( $conv_code < 200 || $conv_code >= 300 ) {
+                $conv_note = array(
+                    'conversation_create_http'     => $conv_code,
+                    'conversation_create_response' => json_decode( wp_remote_retrieve_body( $conv_response ), true ),
+                );
+            }
         }
 
         // Step 2: Send the message to the conversation.
@@ -282,7 +276,7 @@ class CF7_To_GHL_Pro_API_Handler {
             CF7_To_GHL_Logger::log(
                 'error',
                 'Failed to send conversation message: ' . $msg_response->get_error_message(),
-                array( 'form_id' => $form_id, 'contact_id' => $contact_id )
+                array( 'form_id' => $form_id, 'contact_id' => $contact_id ) + $conv_note
             );
             return;
         }
@@ -299,7 +293,7 @@ class CF7_To_GHL_Pro_API_Handler {
                     'contact_id' => $contact_id,
                     'message'    => $message,
                     'response'   => $msg_data,
-                )
+                ) + $conv_note
             );
         } else {
             CF7_To_GHL_Logger::log(
@@ -309,7 +303,7 @@ class CF7_To_GHL_Pro_API_Handler {
                     'form_id'    => $form_id,
                     'contact_id' => $contact_id,
                     'response'   => $msg_data,
-                )
+                ) + $conv_note
             );
         }
     }
