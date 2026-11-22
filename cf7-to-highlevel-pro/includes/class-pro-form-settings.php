@@ -568,7 +568,16 @@ class CF7_To_GHL_Pro_Form_Settings {
             // Add new mapping row.
             $(document).on('click', '#cf7-ghl-pro-add-row', function(e) {
                 e.preventDefault();
-                var index = $('.cf7-ghl-pro-mapping-table tbody tr').length;
+                // One past the highest index in the table, not the row count: after a row is
+                // removed the count can equal an existing row's index, and PHP keeps only one of
+                // two rows posted under the same key (CR313).
+                var index = 0;
+                $('.cf7-ghl-pro-mapping-table tbody [name^="cf7_to_ghl_pro_mapping["]').each(function() {
+                    var m = /^cf7_to_ghl_pro_mapping\[(\d+)\]/.exec($(this).attr('name'));
+                    if (m) {
+                        index = Math.max(index, parseInt(m[1], 10) + 1);
+                    }
+                });
                 var row = '<tr>' +
                     '<td>' +
                     '<select name="cf7_to_ghl_pro_mapping[' + index + '][cf7_field_select]" class="cf7-ghl-pro-cf7-select">' + buildCf7Options() + '</select>' +
