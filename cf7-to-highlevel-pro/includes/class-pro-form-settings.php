@@ -407,7 +407,11 @@ class CF7_To_GHL_Pro_Form_Settings {
                                 $manual_placeholder = __( 'Enter field name', 'cf7-to-highlevel-pro' );
                             }
 
-                            // GHL field: if __api_custom__ value not in dropdown, fall back to __custom__.
+                            // GHL field: an __api_custom__ value missing from the dropdown means the
+                            // HighLevel field list could not be loaded (expired cache + failed call). Keep
+                            // it selected as it is: rewriting it as a manual __custom__ key made the next
+                            // save send {key: uuid} instead of {id: uuid}, which HighLevel ignores (CR314).
+                            $row_ghl_fields = $ghl_fields;
                             if ( 0 === strpos( $current_ghl, '__api_custom__' ) ) {
                                 $ghl_in_options = false;
                                 foreach ( $ghl_fields as $group => $group_fields ) {
@@ -417,8 +421,11 @@ class CF7_To_GHL_Pro_Form_Settings {
                                     }
                                 }
                                 if ( ! $ghl_in_options ) {
-                                    $current_custom_key = substr( $current_ghl, strlen( '__api_custom__' ) );
-                                    $current_ghl        = '__custom__';
+                                    $row_ghl_fields['Custom Fields (from HighLevel)'][ $current_ghl ] = sprintf(
+                                        /* translators: %s: HighLevel custom field id */
+                                        __( 'Custom field %s (field list not loaded)', 'cf7-to-highlevel-pro' ),
+                                        substr( $current_ghl, strlen( '__api_custom__' ) )
+                                    );
                                 }
                             }
                             ?>
@@ -451,7 +458,7 @@ class CF7_To_GHL_Pro_Form_Settings {
                                     <?php // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- build_ghl_options_html escapes internally. ?>
                                     <select name="cf7_to_ghl_pro_mapping[<?php echo esc_attr( $index ); ?>][ghl_field]"
                                             class="cf7-ghl-pro-ghl-select">
-                                        <?php echo self::build_ghl_options_html( $ghl_fields, $current_ghl ); ?>
+                                        <?php echo self::build_ghl_options_html( $row_ghl_fields, $current_ghl ); ?>
                                     </select>
                                     <input type="text"
                                            name="cf7_to_ghl_pro_mapping[<?php echo esc_attr( $index ); ?>][custom_key]"
