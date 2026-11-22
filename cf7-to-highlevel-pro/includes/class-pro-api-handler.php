@@ -115,7 +115,9 @@ class CF7_To_GHL_Pro_API_Handler {
             if ( '__fixed__' === $cf7_field ) {
                 $value = isset( $row['fixed_value'] ) ? $row['fixed_value'] : '';
             } else {
-                $value = $this->get_posted_value( $posted_data, $cf7_field );
+                // Message text keeps its line breaks (CR316); every other field is one line.
+                $multiline = in_array( $ghl_field, array( 'message', 'conversation_message' ), true );
+                $value     = $this->get_posted_value( $posted_data, $cf7_field, $multiline );
             }
 
             if ( '' === $value ) {
@@ -313,9 +315,10 @@ class CF7_To_GHL_Pro_API_Handler {
      *
      * @param array  $posted_data The submitted form data.
      * @param string $cf7_field   The CF7 field name.
+     * @param bool   $multiline   Keep line breaks (sanitize_textarea_field) for message text.
      * @return string The field value.
      */
-    private function get_posted_value( $posted_data, $cf7_field ) {
+    private function get_posted_value( $posted_data, $cf7_field, $multiline = false ) {
         if ( empty( $cf7_field ) || ! isset( $posted_data[ $cf7_field ] ) ) {
             return '';
         }
@@ -327,6 +330,6 @@ class CF7_To_GHL_Pro_API_Handler {
             $value = implode( ', ', $value );
         }
 
-        return sanitize_text_field( $value );
+        return $multiline ? sanitize_textarea_field( $value ) : sanitize_text_field( $value );
     }
 }
