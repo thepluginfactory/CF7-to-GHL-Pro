@@ -287,14 +287,16 @@ class CF7_To_GHL_Pro_API_Handler {
         $msg_data = json_decode( wp_remote_retrieve_body( $msg_response ), true );
 
         if ( $msg_code >= 200 && $msg_code < 300 ) {
+            // Log ids and the length only: the visitor's message text stays out of the log (CR317).
             CF7_To_GHL_Logger::log(
                 'success',
                 'Conversation message sent to contact',
                 array(
-                    'form_id'    => $form_id,
-                    'contact_id' => $contact_id,
-                    'message'    => $message,
-                    'response'   => $msg_data,
+                    'form_id'         => $form_id,
+                    'contact_id'      => $contact_id,
+                    'conversation_id' => isset( $msg_data['conversationId'] ) ? $msg_data['conversationId'] : null,
+                    'message_id'      => isset( $msg_data['messageId'] ) ? $msg_data['messageId'] : null,
+                    'message_length'  => strlen( $message ),
                 ) + $conv_note
             );
         } else {
